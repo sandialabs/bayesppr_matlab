@@ -61,7 +61,7 @@ classdef bpprDeathProposal
                 if obj.qf_info.qf < data.ssy
                     obj.log_mh_bd = get_log_mh_bd(obj.n_ridge, obj.n_quant, prior.n_ridge_max);
 
-                    obj.sse = data.ssy - state.c_var_coefs .* obj.qf_info.qf;
+                    obj.sse = get_sse(data.ssy, state.c_var_coefs, obj.qf_info.qf);
                     obj.n_basis = state.n_basis_ridge(obj.idx_ridge+1);
 
                     % compute the acceptance probability

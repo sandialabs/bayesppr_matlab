@@ -79,6 +79,18 @@ classdef tBpprPrior < matlab.unittest.TestCase
             prior = bpprPrior(10, nan, nan, 25, 2/3, "zs", nan, nan, nan);
             tc.verifyError(@() prior.calibrate(data), ?MException);
         end
+
+        function logLikSseNonPositiveIsMinusInf(tc)
+            % sse = 0 (only rounding gives it) must not make a proposal
+            % infinitely likely: ll is -Inf, so the proposal is rejected.
+            prior = tBpprPrior.makePrior(4);
+            tc.verifyEqual(prior.log_lik_sse(2, 10), -5 * log(2), 'AbsTol', 1e-14);
+            tc.verifyEqual(prior.log_lik_sse(0, 10), -Inf);
+            tc.verifyEqual(prior.log_lik_sse(-1e-15, 10), -Inf);
+            prior.shape_s2 = 1;
+            prior.scale_s2 = 0;
+            tc.verifyEqual(prior.log_lik_sse(0, 10), -Inf);
+        end
     end
 
     methods (Static)

@@ -181,6 +181,31 @@ classdef tBpprGibbs < matlab.unittest.TestCase
             tc.verifyEqual(g.fitted(), zeros(80, 1));
         end
 
+        function exactFitStaysFinite(tc)
+            % A noise-free response is fitted almost exactly, c_var_coefs
+            % goes to 1 and ssy - c qf to the rounding level of ssy; sse
+            % must stay positive and s2 finite (formerly sse could go
+            % negative, s2 NaN and the chain freeze).
+            rng(12);
+            [X, ~] = tBpprGibbs.makeData(80);
+            g = bpprGibbs(X, X(:, 1) - mean(X(:, 1)), 1, 'intercept', false, ...
+                'center_basis', true, 'n_ridge_mean', 0.5);
+            for it = 1:200
+                g.step(1);
+                tc.assertGreaterThan(g.state.sse, 0);
+                tc.assertTrue(isfinite(g.s2()) && g.s2() > 0);
+            end
+        end
+
+        function zeroSseKeepsS2(tc)
+            % With sse = 0 the inverse-gamma rate is 0: s2 is not redrawn.
+            [X, y] = tBpprGibbs.makeData(50);
+            g = bpprGibbs(X, y, 1, 's2_init', 0.37);
+            g.state.sse = 0;
+            g.state = g.state.sampleSDresid(g.data, g.prior);
+            tc.verifyEqual(g.s2(), 0.37);
+        end
+
         function flatPriorRejected(tc)
             [X, y] = tBpprGibbs.makeData(50);
             tc.verifyError(@() bpprGibbs(X, y, 5, 'prior_coefs', "flat"), ...
