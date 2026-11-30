@@ -95,14 +95,22 @@ classdef bpprPrior
             %   s2 integrated out, p(s2) ~ 1/s2:    -n/2 log(sse)
             %   s2 integrated out, IG(shape, scale): -(shape+n/2) log(scale+sse/2)
             %   s2 held fixed:                       -sse/(2 s2)
+            % An argument of the log that is not positive (sse = 0, which
+            % only rounding can give) has ll = -Inf, so a proposal with it is
+            % rejected rather than accepted with an infinite or complex ratio.
             if nargin < 4, s2 = obj.s2_fixed; end
             if ~isnan(obj.s2_fixed)
                 ll = -sse ./ (2 .* s2);
+                return
             elseif obj.shape_s2 == 0 && obj.scale_s2 == 0
-                ll = -n/2 .* log(sse);
+                a = sse;
+                k = n/2;
             else
-                ll = -(obj.shape_s2 + n/2) .* log(obj.scale_s2 + sse/2);
+                a = obj.scale_s2 + sse/2;
+                k = obj.shape_s2 + n/2;
             end
+            ll = -k .* log(max(a, 0));
+            ll(~(a > 0)) = -Inf;
         end
     end
 end

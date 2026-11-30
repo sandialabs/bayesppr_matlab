@@ -106,7 +106,7 @@ classdef bpprChangeProposal
             obj.log_mh = nan;
             if ~isnan(obj.qf_info.qf)
                 if obj.qf_info.qf < data.ssy
-                    obj.sse = data.ssy - state.c_var_coefs .* obj.qf_info.qf;
+                    obj.sse = get_sse(data.ssy, state.c_var_coefs, obj.qf_info.qf);
                     % compute the acceptance probability
                     obj.log_mh = prior.log_lik_sse(obj.sse, data.n) - prior.log_lik_sse(state.sse, data.n);
                 end

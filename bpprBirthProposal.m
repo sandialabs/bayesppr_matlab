@@ -111,7 +111,7 @@ classdef bpprBirthProposal
                 if obj.qf_info.qf < data.ssy
                     obj.log_mh_bd = get_log_mh_bd(obj.n_ridge, obj.n_quant, prior.n_ridge_max);
 
-                    obj.sse = data.ssy - state.c_var_coefs .* obj.qf_info.qf;
+                    obj.sse = get_sse(data.ssy, state.c_var_coefs, obj.qf_info.qf);
 
                     % compute the acceptance probability
                     obj.log_mh = (state.log_mh_bd - obj.log_mh_bd + state.log_mh_act_feat + ...

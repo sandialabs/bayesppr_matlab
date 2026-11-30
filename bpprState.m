@@ -78,7 +78,7 @@ classdef bpprState < handle
             obj.qf_info = qf_info(obj.BtB(1:obj.n_basis_total, 1:obj.n_basis_total), obj.Bty(1:obj.n_basis_total), prior.intercept);
             obj.qf_info = obj.qf_info.get_inv_chol();
 
-            obj.sse = data.ssy - obj.c_var_coefs * obj.qf_info.qf;
+            obj.sse = get_sse(data.ssy, obj.c_var_coefs, obj.qf_info.qf);
             obj.log_mh_bd = 0.0;
             obj.log_mh_act_feat = 0.0;
 
@@ -226,14 +226,21 @@ classdef bpprState < handle
         end
 
         function obj = sampleSDresid(obj, data, prior)
-            if nargin < 3
-                obj.s2 = 1./gamrnd(data.n/2, 2/obj.sse);
-            elseif ~isnan(prior.s2_fixed)
+            % The draw is skipped, keeping s2, when the inverse-gamma rate
+            % is not positive (sse = 0: y is fitted exactly, or is zero).
+            if nargin >= 3 && ~isnan(prior.s2_fixed)
                 obj.s2 = prior.s2_fixed;
-            elseif prior.shape_s2 == 0 && prior.scale_s2 == 0
-                obj.s2 = 1./gamrnd(data.n/2, 2/obj.sse);
+                return
+            end
+            if nargin < 3 || (prior.shape_s2 == 0 && prior.scale_s2 == 0)
+                shape = data.n/2;
+                rate = obj.sse/2;
             else
-                obj.s2 = 1./gamrnd(prior.shape_s2 + data.n/2, 1/(prior.scale_s2 + obj.sse/2));
+                shape = prior.shape_s2 + data.n/2;
+                rate = prior.scale_s2 + obj.sse/2;
+            end
+            if rate > 0 && isfinite(rate)
+                obj.s2 = 1./gamrnd(shape, 1/rate);
             end
         end
 
@@ -247,7 +254,7 @@ classdef bpprState < handle
             nb = obj.n_basis_total;
             obj.Bty(1:nb) = obj.basis_mat' * data.y;
             obj.qf_info = obj.qf_info.update_y(obj.Bty(1:nb));
-            obj.sse = data.ssy - obj.c_var_coefs * obj.qf_info.qf;
+            obj.sse = get_sse(data.ssy, obj.c_var_coefs, obj.qf_info.qf);
         end
 
         function mu = fitted(obj)
@@ -266,7 +273,7 @@ classdef bpprState < handle
             qf = qf_comp' * qf_comp;
             obj.var_coefs = 1/gamrnd(prior.shape_var_coefs+obj.n_basis_total/2, 1/(prior.scale_var_coefs + qf./(2*obj.s2)));
             obj.c_var_coefs = obj.var_coefs / (obj.var_coefs + 1);
-            obj.sse = data.ssy - obj.c_var_coefs .* obj.qf_info.qf;
+            obj.sse = get_sse(data.ssy, obj.c_var_coefs, obj.qf_info.qf);
         end
 
         function obj = update(obj, data, prior, specs)
