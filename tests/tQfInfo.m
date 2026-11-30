@@ -45,13 +45,28 @@ classdef tQfInfo < matlab.unittest.TestCase
             tc.verifyTrue(isnan(info.qf));
         end
 
-        function rankDeficientGuardFails(tc)
-            % Diagonal Cholesky ratio > 1e3 triggers the fullrank=false guard.
-            BtB = diag([1, 1e8]);
-            Bty = [1; 1];
-            info = qf_info(BtB, Bty);
+        function nearlyCollinearGuardFails(tc)
+            % Columns that are nearly collinear (scaled condition number
+            % above 1e6) give fullrank = false, though chol succeeds.
+            rng(10);
+            x = randn(50, 1);
+            B = [ones(50, 1), x, x + 1e-8 * randn(50, 1)];
+            info = qf_info(B' * B, B' * randn(50, 1));
             tc.verifyFalse(info.fullrank);
             tc.verifyTrue(isnan(info.qf));
+        end
+
+        function badlyScaledColumnsPass(tc)
+            % The check is scale-invariant: well-conditioned columns of very
+            % different size are accepted (the old diagonal-ratio test
+            % rejected diag([1, 1e8])).
+            rng(11);
+            B = randn(40, 3) .* [1, 1e4, 1e-3];
+            Bty = B' * randn(40, 1);
+            info = qf_info(B' * B, Bty);
+            tc.verifyTrue(info.fullrank);
+            tc.verifyEqual(info.ls_est, (B' * B) \ Bty, 'RelTol', 1e-6);
+            tc.verifyTrue(qf_info(diag([1, 1e8]), [1; 1]).fullrank);
         end
 
         function getInvCholInvertsFactor(tc)
